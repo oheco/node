@@ -1,6 +1,6 @@
 // Invoke through test-runtime.py: it provides an empty private working directory.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { generateKeyPairSync, sign, verify, webcrypto } from 'node:crypto';
 import { once } from 'node:events';
 import { chmodSync, statSync, writeFileSync } from 'node:fs';
@@ -26,6 +26,17 @@ console.log(process.execPath, process.version, process.platform, process.arch, {
 function runNode(flags, program) {
   return execFileSync(process.execPath, [...flags, '-e', program], { encoding: 'utf8', timeout: 10000 }).trim();
 }
+
+await test('Inspector accepts combined destinations and rejects empty fields', () => {
+  assert.strictEqual(runNode(['--inspect-publish-uid=http,stderr'], 'console.log(42)'), '42');
+  for (const value of [',http', 'stderr,', 'http,,stderr', ',', 'invalid']) {
+    const result = spawnSync(process.execPath, [`--inspect-publish-uid=${value}`, '-p', '42'],
+                             { encoding: 'utf8', timeout: 10000 });
+    assert.strictEqual(result.status, 9, value);
+    assert.strictEqual(result.stdout, '');
+    assert.match(result.stderr, /--inspect-publish-uid destination can be stderr or http/);
+  }
+});
 
 await test('V8 executes optimized machine code', () => {
   // kOptimized is bit 4 in this release's deps/v8/src/runtime/runtime.h.
