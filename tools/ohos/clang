@@ -1,0 +1,39 @@
+#!/usr/bin/zsh -f
+# clang and clang++ in PATH must point to the SDK, not to this directory.
+set -eu
+driver=clang
+flags=(-fno-emulated-tls)
+if [[ ${1-} == --driver-mode=g++ ]]; then
+  driver=clang++
+  shift
+  flags+=(-D_LIBCPP_ENABLE_EXPERIMENTAL)
+fi
+out=0
+for ((i = 1; i <= $#; ++i)); do
+  case ${argv[i]} in
+    -E|-M|-MM|-S|-c|-fsyntax-only|-r|-###) exec "$driver" "${flags[@]}" "$@" ;;
+    -o) out=$((i + 1)) ;;
+  esac
+done
+# Compiler identification queries don't produce a linked file. Ninja always
+# passes -o for executables and shared objects, including host generators.
+if (( !out || out > $# )) || [[ ${argv[out]} == /dev/null ]]; then
+  exec "$driver" "${flags[@]}" "$@"
+fi
+if [[ $driver == clang++ ]]; then
+  flags+=(-static-libstdc++)
+fi
+target=${argv[out]:a}
+[[ ! -L $target && ( ! -e $target || -f $target ) ]] || exit 1
+priv=$(mktemp -d "${TMPDIR:?}/node-link.XXXXXXXX")
+trap '[[ ${priv:h} == ${TMPDIR%/} && ${priv:t} == node-link.* ]] && rm -rf -- "${priv:?}"' EXIT
+# Never relink over a signed inode. Publish only a completely signed image.
+argv[out]="$priv/linked"
+"$driver" "${flags[@]}" "$@"
+# Some SDKs emit a placeholder .codesign even with --no-code-sign.
+llvm-objcopy --remove-section=.codesign "$priv/linked" "$priv/unsigned"
+binary-sign-tool sign -inFile "$priv/unsigned" -outFile "$priv/signed" -selfSign 1
+test -s "$priv/signed"
+chmod 755 "$priv/signed"
+mv -f -- "$priv/signed" "$target"
+exit 0

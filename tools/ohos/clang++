@@ -1,0 +1,2 @@
+#!/usr/bin/zsh -f
+exec "${0:A:h}/clang" --driver-mode=g++ "$@"

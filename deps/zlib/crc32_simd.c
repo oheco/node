@@ -392,7 +392,10 @@ uint32_t ZLIB_INTERNAL crc32_sse42_simd_(  /* SSE4.2+PCLMUL */
 #define __crc32cw __builtin_arm_crc32cw
 #endif
 
-#if defined(__aarch64__)
+#if defined(__OHOS__) && defined(__aarch64__) && __clang_major__ < 16
+/* The SDK's Clang 15 only accepts a list of individual AArch64 features. */
+#define TARGET_ARMV8_WITH_CRC __attribute__((target("aes,crc")))
+#elif defined(__aarch64__)
 #define TARGET_ARMV8_WITH_CRC __attribute__((target("arch=armv8-a+aes+crc")))
 #else  // !defined(__aarch64__)
 #define TARGET_ARMV8_WITH_CRC __attribute__((target("crc")))

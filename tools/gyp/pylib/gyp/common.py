@@ -488,6 +488,7 @@ def GetFlavorByPlatform():
         "cygwin": "win",
         "win32": "win",
         "darwin": "mac",
+        "ohos": "openharmony",
     }
 
     if sys.platform in flavors:
