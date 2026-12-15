@@ -60,9 +60,12 @@ BuiltinLoader::BuiltinLoader()
 #endif  // HAVE_AMARO
 }
 
-std::ranges::keys_view<std::ranges::ref_view<const BuiltinSourceMap>>
-BuiltinLoader::GetBuiltinIds() const {
+BuiltinLoader::BuiltinIds BuiltinLoader::GetBuiltinIds() const {
+#if defined(__OHOS__) && _LIBCPP_VERSION < 16000
+  return std::views::transform(*source_.read(), &BuiltinSourceMap::value_type::first);
+#else
   return std::views::keys(*source_.read());
+#endif
 }
 
 bool BuiltinLoader::Exists(const char* id) {

@@ -370,6 +370,21 @@ inline v8::Local<v8::String> FIXED_ONE_BYTE_STRING(v8::Isolate* isolate,
   return OneByteString(isolate, data, N - 1, v8::NewStringType::kInternalized);
 }
 
+#if defined(__OHOS__) && _LIBCPP_VERSION < 16000
+// As with views::split, keep empty fields, including a final empty field,
+// but yield no fields at all for the empty string.
+inline std::vector<std::string_view> SplitCommaList(std::string_view text) {
+  std::vector<std::string_view> fields;
+  if (text.empty()) return fields;
+  for (;;) {
+    const auto comma = text.find(',');
+    fields.push_back(text.substr(0, comma));
+    if (comma == std::string_view::npos) return fields;
+    text.remove_prefix(comma + 1);
+  }
+}
+#endif
+
 // tolower() is locale-sensitive.  Use ToLower() instead.
 inline char ToLower(char c);
 template <typename T>
@@ -734,10 +749,17 @@ inline v8::MaybeLocal<v8::Value> ToV8Value(v8::Local<v8::Context> context,
                                            const std::unordered_map<T, U>& map,
                                            v8::Isolate* isolate = nullptr);
 
+#if defined(__OHOS__) && _LIBCPP_VERSION < 16000
+template <typename T, typename U>
+inline v8::MaybeLocal<v8::Value> ToV8Value(
+    v8::Local<v8::Context> context,
+    const std::ranges::transform_view<T, U>& vec,
+#else
 template <typename T, std::size_t U>
 inline v8::MaybeLocal<v8::Value> ToV8Value(
     v8::Local<v8::Context> context,
     const std::ranges::elements_view<T, U>& vec,
+#endif
     v8::Isolate* isolate = nullptr);
 
 // These macros expects a `Isolate* isolate` and a `Local<Context> context`

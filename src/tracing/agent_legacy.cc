@@ -262,8 +262,12 @@ void LegacyTracingAgent::StartTracing(const std::string& categories) {
   // before.
   if (tracing_file_writer_.id_ != LegacyTracingAgent::kDefaultHandleId) return;
 
+#if defined(__OHOS__) && _LIBCPP_VERSION < 16000
+  auto parts = SplitCommaList(categories);
+#else
   using std::operator""sv;
   auto parts = std::views::split(categories, ","sv);
+#endif
 
   std::set<std::string> categories_set;
   for (const auto& s : parts) {

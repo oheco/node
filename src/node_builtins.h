@@ -129,9 +129,15 @@ class NODE_EXTERN_PRIVATE BuiltinLoader {
 
   void CopySourceAndCodeCacheReferenceFrom(const BuiltinLoader* other);
 
-  [[nodiscard]] std::ranges::keys_view<
-      std::ranges::ref_view<const BuiltinSourceMap>>
-  GetBuiltinIds() const;
+#if defined(__OHOS__) && _LIBCPP_VERSION < 16000
+  using BuiltinIds = std::ranges::transform_view<
+      std::ranges::ref_view<const BuiltinSourceMap>,
+      decltype(&BuiltinSourceMap::value_type::first)>;
+#else
+  using BuiltinIds = std::ranges::keys_view<
+      std::ranges::ref_view<const BuiltinSourceMap>>;
+#endif
+  [[nodiscard]] BuiltinIds GetBuiltinIds() const;
 
   void SetEagerCompile() { should_eager_compile_ = true; }
 
