@@ -70,12 +70,18 @@ python3 -B tools/ohos/test-upstream.py "$build" "$build/qa-logs"
 out="$XDG_CACHE_HOME/node-24.24.0-packages"
 python3 -B tools/ohos/package.py --build-root "$build" --output "$out"
 python3 -B tools/ohos/test-npm.py --archive "$out/node-v24.24.0-ohos.1-arm64.tar.gz"
+python3 -B tools/ohos/test-install.py --candidate "$out/node-v24.24.0-ohos.1-arm64.tar.gz"
 ```
 
 The package step uses the matching Git source checkout and the configured
 build's signed binary and development configuration. Extract the archive into
 a new private directory before running `tools/ohos/test-install.py --bin`
 with its `bin` directory. The runtime and registry checks expect the local
-SOCKS5 proxy on port 10808. `tools/ohos/test-install.py --official` is a
-post-publication check using a fresh `OHECO_ROOT`; it exercises the public
-index, versioned commands, switching and cleanup.
+SOCKS5 proxy on port 10808.
+
+`--candidate` runs oo against a disposable index and cached candidate, next
+to the previous public release. The test checks `--no-switch`, versioned
+commands, npm prefixes, switching in both directions and cleanup. After
+publication, `python3 -B tools/ohos/test-install.py --official` performs
+the same checks in a new `OHECO_ROOT`, downloading both versions via the
+public index. Neither mode changes the current user's installation.
