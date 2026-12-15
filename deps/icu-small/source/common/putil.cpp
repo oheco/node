@@ -116,6 +116,9 @@
 #   elif U_PLATFORM == U_PF_ANDROID
 #       include <sys/system_properties.h>
 #       include <dlfcn.h>
+#   elif defined(__OHOS__)
+#       include <BasicServicesKit/time_service.h>
+#       include <dlfcn.h>
 #   endif
 #elif U_PLATFORM == U_PF_QNX
 #   include <sys/neutrino.h>
@@ -1161,6 +1164,23 @@ uprv_tzname(int n)
 #if defined(CHECK_LOCALTIME_LINK) && !defined(DEBUG_SKIP_LOCALTIME_LINK)
     /* Caller must handle threading issues */
     if (gTimeZoneBufferPtr == nullptr) {
+#if defined(__OHOS__)
+        // HarmonyOS has no /etc/localtime. Ask for the system IANA identifier
+        // before falling back to ambiguous libc abbreviations such as CST.
+        if (tzid == nullptr) {
+            void* service = dlopen("libtime_service_ndk.so", RTLD_LOCAL | RTLD_NOW);
+            if (service != nullptr) {
+                auto getZone = reinterpret_cast<decltype(&OH_TimeService_GetTimeZone)>(
+                    dlsym(service, "OH_TimeService_GetTimeZone"));
+                bool ok = getZone != nullptr &&
+                    getZone(gTimeZoneBuffer, sizeof(gTimeZoneBuffer)) == TIMESERVICE_ERR_OK;
+                dlclose(service);
+                if (ok && gTimeZoneBuffer[0] && isValidOlsonID(gTimeZoneBuffer)) {
+                    return (gTimeZoneBufferPtr = gTimeZoneBuffer);
+                }
+            }
+        }
+#endif
         /*
         This is a trick to look at the name of the link to get the Olson ID
         because the tzfile contents is underspecified.

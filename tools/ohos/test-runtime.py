@@ -1,6 +1,7 @@
 """Run native checks and an interactive REPL against an absolute Node binary."""
 
 import argparse
+import ctypes
 import os
 from pathlib import Path
 import pty
@@ -51,6 +52,27 @@ def check_repl(node, env):
         os.close(master)
 
 
+def check_time_zone(node, env):
+    service = ctypes.CDLL('libtime_service_ndk.so')
+    get_zone = service.OH_TimeService_GetTimeZone
+    get_zone.argtypes = [ctypes.c_char_p, ctypes.c_uint32]
+    get_zone.restype = ctypes.c_int
+    buf = ctypes.create_string_buffer(128)
+    if get_zone(buf, len(buf)) != 0 or not buf.value:
+        raise RuntimeError('unable to read the system time zone')
+    system = buf.value.decode('ascii')
+    check = '''
+      const { strictEqual } = require('node:assert');
+      const actual = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      const expected = Intl.DateTimeFormat('en', { timeZone: process.argv[1] });
+      strictEqual(actual, expected.resolvedOptions().timeZone);
+      console.log('Time zone', actual, process.env.TZ ? 'override' : 'system');
+    '''
+    for zone in (None, 'UTC', 'America/New_York'):
+        subprocess.run([node, '-e', check, zone or system], check=True, timeout=10,
+                       env=dict(env, TZ=zone) if zone else env, cwd=env['HOME'])
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('node', type=Path, help='absolute path to the signed Node executable')
@@ -70,6 +92,8 @@ def main():
         script = Path(__file__).resolve().with_suffix('.mjs')
         subprocess.run([args.node, script, version], check=True, env=env, cwd=work, timeout=90)
         check_repl(args.node, env)
+        if not args.baseline_24_21:
+            check_time_zone(args.node, env)
     print(f'PASS {label}: {version}, including PTY REPL, Ctrl-C and Chinese output')
 
 
