@@ -62,7 +62,8 @@ BuiltinLoader::BuiltinLoader()
 
 BuiltinLoader::BuiltinIds BuiltinLoader::GetBuiltinIds() const {
 #if defined(__OHOS__) && _LIBCPP_VERSION < 16000
-  return std::views::transform(*source_.read(), &BuiltinSourceMap::value_type::first);
+  return std::views::transform(*source_.read(),
+                               &BuiltinSourceMap::value_type::first);
 #else
   return std::views::keys(*source_.read());
 #endif

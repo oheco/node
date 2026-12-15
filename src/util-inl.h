@@ -441,8 +441,9 @@ v8::MaybeLocal<v8::Value> ToV8Value(v8::Local<v8::Context> context,
 
 #if defined(__OHOS__) && _LIBCPP_VERSION < 16000
 template <typename T, typename U>
-v8::MaybeLocal<v8::Value> ToV8Value(v8::Local<v8::Context> context,
-                                    const std::ranges::transform_view<T, U>& vec,
+v8::MaybeLocal<v8::Value> ToV8Value(
+    v8::Local<v8::Context> context,
+    const std::ranges::transform_view<T, U>& vec,
 #else
 template <typename T, std::size_t U>
 v8::MaybeLocal<v8::Value> ToV8Value(v8::Local<v8::Context> context,
