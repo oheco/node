@@ -549,6 +549,8 @@ class V8_EXPORT_PRIVATE WasmModuleBuilder : public ZoneObject {
   ZoneUnorderedMap<FunctionSig, ModuleTypeIndex> signature_map_;
   int current_recursive_group_start_;
   struct RecGroup {
+    RecGroup(uint32_t start_index, uint32_t size)
+        : start_index(start_index), size(size) {}
     uint32_t start_index;
     uint32_t size;
   };

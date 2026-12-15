@@ -196,15 +196,20 @@ class HeapVisitor : public ObjectVisitorWithCageBases {
   inline explicit HeapVisitor(Isolate* isolate);
   inline explicit HeapVisitor(Heap* heap);
 
+  // Defer lookup until overload resolution: Clang 15 otherwise queries the
+  // still incomplete CRTP visitor when instantiating its base class.
+  template <typename V = ConcreteVisitor>
   V8_INLINE size_t Visit(Tagged<HeapObject> object)
-    requires(!ConcreteVisitor::UsePrecomputedObjectSize());
+    requires(std::is_same_v<V, ConcreteVisitor> && !V::UsePrecomputedObjectSize());
 
+  template <typename V = ConcreteVisitor>
   V8_INLINE size_t Visit(Tagged<Map> map, Tagged<HeapObject> object)
-    requires(!ConcreteVisitor::UsePrecomputedObjectSize());
+    requires(std::is_same_v<V, ConcreteVisitor> && !V::UsePrecomputedObjectSize());
 
+  template <typename V = ConcreteVisitor>
   V8_INLINE size_t Visit(Tagged<Map> map, Tagged<HeapObject> object,
                          int object_size)
-    requires(ConcreteVisitor::UsePrecomputedObjectSize());
+    requires(std::is_same_v<V, ConcreteVisitor> && V::UsePrecomputedObjectSize());
 
  protected:
   V8_INLINE size_t Visit(Tagged<Map> map, Tagged<HeapObject> object,

@@ -24,6 +24,13 @@
 #include "src/objects/tagged.h"
 #include "src/strings/string-builder-inl.h"
 
+#if defined(__OHOS__) && defined(__clang__) && __clang_major__ < 16
+// Clang 15 crashes while parsing a statement attribute on the dependent
+// SerializeObjectKey calls. Keep the normal inlining heuristics instead.
+#undef V8_INLINE_STATEMENT
+#define V8_INLINE_STATEMENT
+#endif
+
 namespace v8 {
 namespace internal {
 
@@ -2444,7 +2451,7 @@ template <typename StringT, bool no_escaping>
 FastJsonStringifierObjectKeyResult
 FastJsonStringifier<Char>::SerializeObjectKey(
     Tagged<String> obj, bool comma, const DisallowGarbageCollection& no_gc) {
-  using StringChar = StringT::Char;
+  using StringChar = typename StringT::Char;
   if constexpr (is_one_byte && sizeof(StringChar) == 2) {
     // no_escaping is only possible if we have already seen all the keys in a
     // map. But it is not possible we have seen a two-byte string and are still
@@ -2493,7 +2500,7 @@ template <typename Char>
 template <typename StringT>
 FastJsonStringifierResult FastJsonStringifier<Char>::SerializeString(
     Tagged<HeapObject> obj, const DisallowGarbageCollection& no_gc) {
-  using StringChar = StringT::Char;
+  using StringChar = typename StringT::Char;
   if constexpr (is_one_byte && sizeof(StringChar) == 2) {
     return CHANGE_ENCODING;
   } else {

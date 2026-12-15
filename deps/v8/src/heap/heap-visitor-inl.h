@@ -95,25 +95,28 @@ Tagged<T> HeapVisitor<ConcreteVisitor>::Cast(Tagged<HeapObject> object,
 }
 
 template <typename ConcreteVisitor>
+template <typename V>
 size_t HeapVisitor<ConcreteVisitor>::Visit(Tagged<HeapObject> object)
-  requires(!ConcreteVisitor::UsePrecomputedObjectSize())
+  requires(std::is_same_v<V, ConcreteVisitor> && !V::UsePrecomputedObjectSize())
 {
   return Visit(object->map(cage_base()), object);
 }
 
 template <typename ConcreteVisitor>
+template <typename V>
 size_t HeapVisitor<ConcreteVisitor>::Visit(Tagged<Map> map,
                                            Tagged<HeapObject> object)
-  requires(!ConcreteVisitor::UsePrecomputedObjectSize())
+  requires(std::is_same_v<V, ConcreteVisitor> && !V::UsePrecomputedObjectSize())
 {
   return Visit(map, object, MaybeObjectSize());
 }
 
 template <typename ConcreteVisitor>
+template <typename V>
 size_t HeapVisitor<ConcreteVisitor>::Visit(Tagged<Map> map,
                                            Tagged<HeapObject> object,
                                            int object_size)
-  requires(ConcreteVisitor::UsePrecomputedObjectSize())
+  requires(std::is_same_v<V, ConcreteVisitor> && V::UsePrecomputedObjectSize())
 {
   return Visit(map, object, MaybeObjectSize(object_size));
 }

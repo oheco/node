@@ -4398,7 +4398,7 @@ class CheckedNumberOrOddballToFloat64OrHoleyFloat64
   auto options() const { return std::tuple{conversion_type()}; }
 
  private:
-  using TaggedToFloat64ConversionTypeOffset =
+  using TaggedToFloat64ConversionTypeOffset = typename
       Base::template NextBitField<TaggedToFloat64ConversionType, 2>;
 };
 
