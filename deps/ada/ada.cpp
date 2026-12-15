@@ -6047,11 +6047,14 @@ bool is_label_valid(const std::u32string_view label) {
       0xa867, 0xa868, 0xa869, 0xa86a, 0xa86b, 0xa86c, 0xa86d, 0xa86e, 0xa86f,
       0xa870, 0xa871};
 
+  // SDK libc++ 15's experimental ranges::binary_search compares with the
+  // first element instead of the lower bound. Use the iterator algorithm.
   for (size_t i = 0; i < label.size(); i++) {
     uint32_t c = label[i];
     if (c == 0x200c) {
       if (i > 0) {
-        if (std::ranges::binary_search(virama, label[i - 1])) {
+        if (std::binary_search(std::begin(virama), std::end(virama),
+                               label[i - 1])) {
           return true;
         }
       }
@@ -6060,12 +6063,12 @@ bool is_label_valid(const std::u32string_view label) {
       }
       // we go backward looking for L or D
       auto is_l_or_d = [](uint32_t code) {
-        return std::ranges::binary_search(L, code) ||
-               std::ranges::binary_search(D, code);
+        return std::binary_search(std::begin(L), std::end(L), code) ||
+               std::binary_search(std::begin(D), std::end(D), code);
       };
       auto is_r_or_d = [](uint32_t code) {
-        return std::ranges::binary_search(R, code) ||
-               std::ranges::binary_search(D, code);
+        return std::binary_search(std::begin(R), std::end(R), code) ||
+               std::binary_search(std::begin(D), std::end(D), code);
       };
       std::u32string_view before = label.substr(0, i);
       std::u32string_view after = label.substr(i + 1);
@@ -6075,7 +6078,8 @@ bool is_label_valid(const std::u32string_view label) {
               after.end());
     } else if (c == 0x200d) {
       if (i > 0) {
-        if (std::ranges::binary_search(virama, label[i - 1])) {
+        if (std::binary_search(std::begin(virama), std::end(virama),
+                               label[i - 1])) {
           return true;
         }
       }

@@ -4,7 +4,9 @@ const assert = require('assert');
 const fs = require('fs');
 
 const tmpdir = require('../common/tmpdir');
+const canCreateHardLink = require('../common/can-create-hard-link');
 tmpdir.refresh();
+const canLink = canCreateHardLink(tmpdir.path);
 
 // Test creating and reading hard link
 const srcPath = tmpdir.resolve('hardlink-target.txt');
@@ -12,6 +14,12 @@ const dstPath = tmpdir.resolve('link1.js');
 fs.writeFileSync(srcPath, 'hello world');
 
 function callback(err) {
+  if (!canLink) {
+    assert.strictEqual(err.code, 'EACCES');
+    assert.strictEqual(err.syscall, 'link');
+    assert.strictEqual(fs.existsSync(dstPath), false);
+    return;
+  }
   assert.ifError(err);
   const dstContent = fs.readFileSync(dstPath, 'utf8');
   assert.strictEqual(dstContent, 'hello world');

@@ -7,7 +7,18 @@ if (common.isWindows || common.isAIX || common.isIBMi)
 
 const assert = require('assert');
 
-const { spawnSync } = require('child_process');
+const { execFileSync, spawnSync } = require('child_process');
+const fs = require('fs');
+
+let stdin = 'pipe';
+if (process.platform === 'openharmony') {
+  // /proc/self/fd/0 cannot be stat'ed for anonymous sockets on OpenHarmony.
+  const tmpdir = require('../common/tmpdir');
+  tmpdir.refresh();
+  const fifo = tmpdir.resolve('stdin');
+  execFileSync('mkfifo', [fifo]);
+  stdin = fs.openSync(fifo, fs.constants.O_RDWR | fs.constants.O_NONBLOCK);
+}
 
 for (const code of [
   `require('fs').realpath('/dev/stdin', (err, resolvedPath) => {
@@ -29,7 +40,7 @@ for (const code of [
   }`,
 ]) {
   const child = spawnSync(process.execPath, ['-e', code], {
-    stdio: 'pipe'
+    stdio: stdin === 'pipe' ? 'pipe' : [stdin, 'pipe', 'pipe']
   });
   if (child.status !== 2) {
     console.log(code);
@@ -37,3 +48,5 @@ for (const code of [
   }
   assert.strictEqual(child.status, 2);
 }
+
+if (stdin !== 'pipe') fs.closeSync(stdin);

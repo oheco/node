@@ -52,7 +52,9 @@ let caught = false;
 let ret, err;
 const start = Date.now();
 try {
-  const cmd = `"${common.isWindows ? process.execPath : '$NODE'}" -e "setTimeout(function(){}, ${SLEEP});"`;
+  // The HarmonyOS shell otherwise forks and leaves the child holding the pipes.
+  const prefix = process.platform === 'openharmony' ? 'exec ' : '';
+  const cmd = `${prefix}"${common.isWindows ? process.execPath : '$NODE'}" -e "setTimeout(function(){}, ${SLEEP});"`;
   ret = execSync(cmd, { env: { ...process.env, NODE: process.execPath }, timeout: TIMER });
 } catch (e) {
   caught = true;

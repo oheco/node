@@ -37,6 +37,7 @@ if (!isMainThread) {
 
 const expectFilePath = common.isWindows ||
                        common.isLinux ||
+                       process.platform === 'openharmony' ||
                        common.isMacOS ||
                        common.isAIX;
 
@@ -98,18 +99,22 @@ function repeat(fn) {
   const filepath = path.join(testsubdir, 'newfile.txt');
 
   function doWatch() {
-    const watcher =
-      fs.watch(testsubdir, common.mustCall(function(event, filename) {
-        const renameEv = common.isSunOS || common.isAIX ? 'change' : 'rename';
-        assert.strictEqual(event, renameEv);
-        if (expectFilePath) {
-          assert.strictEqual(filename, 'newfile.txt');
-        } else {
-          assert.strictEqual(filename, null);
-        }
-        clearInterval(interval);
-        watcher.close();
-      }));
+    const checkRename = common.mustCall(function(event, filename) {
+      const renameEv = common.isSunOS || common.isAIX ? 'change' : 'rename';
+      assert.strictEqual(event, renameEv);
+      if (expectFilePath) {
+        assert.strictEqual(filename, 'newfile.txt');
+      } else {
+        assert.strictEqual(filename, null);
+      }
+      clearInterval(interval);
+      watcher.close();
+    });
+    const watcher = fs.watch(testsubdir, function(event, filename) {
+      // A metadata change may precede the creation event on HarmonyOS.
+      if (process.platform === 'openharmony' && event === 'change') return;
+      checkRename(event, filename);
+    });
 
     const interval = repeat(() => {
       fs.rmSync(filepath, { force: true });

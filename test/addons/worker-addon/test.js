@@ -35,6 +35,8 @@ const glibc = process.report.getReport().header.glibcVersionRuntime;
 assert(typeof glibc === 'string' || glibc === undefined, glibc);
 
 const libcMayBeMusl = common.isLinux && glibc === undefined;
+const reloaded = 'ctor cleanup dtor ctor cleanup dtor ';
+const retained = 'ctor cleanup cleanup dtor ';
 
 for (const { test, expected } of [
   { test: 'worker', expected: [ 'ctor cleanup dtor ' ] },
@@ -48,11 +50,10 @@ for (const { test, expected } of [
     // In this case, we load and unload an addon, then load and unload again.
     // musl doesn't support unloading, so the output may be missing
     // a dtor + ctor pair.
-    expected: [
-      'ctor cleanup dtor ctor cleanup dtor ',
-    ].concat(libcMayBeMusl ? [
-      'ctor cleanup cleanup dtor ',
-    ] : []),
+    // OpenHarmony builds take the non-glibc __linux__ path in DLib::Close,
+    // retaining the addon until process exit, even across Worker lifetimes.
+    expected: process.platform === 'openharmony' && glibc === undefined ?
+      [ retained ] : [ reloaded ].concat(libcMayBeMusl ? [ retained ] : []),
   },
 ]) {
   console.log('spawning test', test);

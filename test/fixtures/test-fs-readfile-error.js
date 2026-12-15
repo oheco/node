@@ -19,4 +19,5 @@
 // OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
 // USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-require('fs').readFileSync('/');  // throws EISDIR
+// OpenHarmony denies opening the root directory before read can fail with EISDIR.
+require('fs').readFileSync(process.platform === 'openharmony' ? __dirname : '/');

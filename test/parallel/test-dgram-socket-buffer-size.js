@@ -113,8 +113,8 @@ function getExpectedError(type) {
     socket.setRecvBufferSize(10000);
     socket.setSendBufferSize(10000);
 
-    // note: linux will double the buffer size
-    const expectedBufferSize = common.isLinux ? 20000 : 10000;
+    // Linux and HarmonyOS report twice the requested buffer size.
+    const expectedBufferSize = common.isLinux || process.platform === 'openharmony' ? 20000 : 10000;
     assert.strictEqual(socket.getRecvBufferSize(), expectedBufferSize);
     assert.strictEqual(socket.getSendBufferSize(), expectedBufferSize);
     socket.close();

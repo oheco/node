@@ -1,9 +1,11 @@
 """Run the stock test harness and native fixtures without a Make dependency."""
 
 import argparse
+import ctypes
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -28,15 +30,29 @@ def main():
     logs = args.logs.resolve()
     logs.mkdir(parents=True, mode=0o700)
     outcomes = {}
+    # The terminal's supervisor doesn't promptly reap orphaned cluster workers.
+    # Adopt only this harness's descendants, so kill(pid, 0) sees real exits.
+    pr_set_child_subreaper = 36
+    libc = ctypes.CDLL(None, use_errno=True)
+    if libc.prctl(pr_set_child_subreaper, 1, 0, 0, 0) != 0:
+        raise OSError(ctypes.get_errno(), 'PR_SET_CHILD_SUBREAPER')
     with tempfile.TemporaryDirectory(prefix='nt-', dir=os.environ['TMPDIR']) as work:
-        env = dict(PATH=f'{release}:{os.environ["PATH"]}', HOME=work, TMPDIR=work,
+        # Upstream's offline client-proxy fixtures set their own loopback
+        # proxies and test the absence of other proxy variables. The internet
+        # suite is not in 'default'; the registry checks run separately.
+        path = f'{release}:{os.environ["PATH"]}:/bin'
+        if not shutil.which('stty', path=path):
+            helper = Path(work) / 'bin/stty'
+            helper.parent.mkdir()
+            shutil.copyfile(Path(__file__).with_name('test-stty.py'), helper)
+            helper.chmod(0o700)
+            path = f'{path}:{helper.parent}'
+        env = dict(PATH=path, HOME=work, TMPDIR=work,
                    XDG_CONFIG_HOME=work, XDG_CACHE_HOME=work, NODE_TEST_DIR=work,
                    LANG='C.UTF-8', PYTHONDONTWRITEBYTECODE='1', PYTHON_CPU_COUNT=str(args.jobs),
                    CC=str(build / 'tools/ohos/clang'), CXX=str(build / 'tools/ohos/clang++'),
                    AR='llvm-ar', NM='llvm-nm', RANLIB='llvm-ranlib', JOBS='1',
-                   npm_config_offline='true', COREPACK_ENABLE_NETWORK='0',
-                   HTTPS_PROXY='socks5h://127.0.0.1:10808', HTTP_PROXY='socks5h://127.0.0.1:10808',
-                   NO_PROXY='localhost,127.0.0.1,::1')
+                   npm_config_offline='true', COREPACK_ENABLE_NETWORK='0')
         identity = subprocess.check_output([node, '-p',
             '[process.version, process.platform, process.arch].join("/")'], env=env, cwd=work, text=True)
         if identity.strip() != 'v24.24.0/openharmony/arm64':
@@ -45,7 +61,13 @@ def main():
         def run(name, *cmd):
             print('Starting', name, flush=True)
             with (logs / (name + '.log')).open('xb') as log:
-                result = subprocess.run(cmd, cwd=build, env=env, stdout=log, stderr=subprocess.STDOUT)
+                with subprocess.Popen(cmd, cwd=build, env=env, stdout=log,
+                                      stderr=subprocess.STDOUT) as result:
+                    while True:
+                        pid, status = os.wait()
+                        if pid == result.pid:
+                            result.returncode = os.waitstatus_to_exitcode(status)
+                            break
             outcomes[name] = result.returncode
             print(name, result.returncode, flush=True)
             (logs / 'results.json').write_text(json.dumps(outcomes, indent=2) + '\n')

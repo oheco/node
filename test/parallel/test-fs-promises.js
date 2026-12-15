@@ -3,6 +3,7 @@
 const common = require('../common');
 const assert = require('assert');
 const tmpdir = require('../common/tmpdir');
+const canCreateHardLink = require('../common/can-create-hard-link');
 const fixtures = require('../common/fixtures');
 const path = require('path');
 const fs = require('fs');
@@ -356,9 +357,14 @@ async function executeOnHandle(dest, func) {
     {
       const newPath = path.resolve(tmpDir, 'baz2.js');
       const newLink = path.resolve(tmpDir, 'baz4.js');
-      await link(newPath, newLink);
-
-      await unlink(newLink);
+      if (canCreateHardLink(tmpDir)) {
+        await link(newPath, newLink);
+        await unlink(newLink);
+      } else {
+        await assert.rejects(link(newPath, newLink), {
+          code: 'EACCES', syscall: 'link',
+        });
+      }
     }
 
     // Testing readdir lists both files and directories

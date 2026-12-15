@@ -17,6 +17,9 @@ const server = net.createServer(common.mustCall(function(conn) {
   }));
 
   const address = server.address();
+  // HarmonyOS can have IPv6 loopback but only an IPv4 localhost DNS entry.
+  if (process.platform === 'openharmony' && address.family === 'IPv6')
+    address.host = '::1';
   if (!common.hasIPv6 && address.family === 'IPv6') {
     // Necessary to pass CI running inside containers.
     client.connect(address.port);

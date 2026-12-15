@@ -31,6 +31,12 @@ function closeEnough(actual, expected, margin) {
     margin += 1000;
   }
 
+  // OpenHarmony can clamp timestamps with a non-positive seconds field to
+  // the epoch, including the fractional first second, for both stat types.
+  if (process.platform === 'openharmony' && expected < 1000 &&
+      (actual === 0 || actual === 0n)) {
+    return;
+  }
   // Filesystems without support for timestamps before 1970-01-01, such as NFSv3,
   // should return 0 for negative numbers. Do not treat it as error.
   if (actual === 0 && expected < 0) {
@@ -99,6 +105,10 @@ async function runTest(atime, mtime, margin = 0) {
   }
   await runTest(0, 0);
   await runTest(1, 1);
+  if (process.platform === 'openharmony') {
+    // Keep exact sub-second checks outside the clamped interval.
+    await runTest(4001, 4355);
+  }
   await runTest(355, 40691, 1); // Precision loss on 32bit
   await runTest(40691, 355, 1); // Precision loss on 32bit
   await runTest(1713037251360, 1713037251360, 1); // Precision loss

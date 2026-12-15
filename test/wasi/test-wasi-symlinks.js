@@ -35,6 +35,7 @@ if (process.argv[2] === 'wasi-child') {
   const assert = require('assert');
   const cp = require('child_process');
   const tmpdir = require('../common/tmpdir');
+  const canCreateHardLink = require('../common/can-create-hard-link');
 
   // Setup the sandbox environment.
   tmpdir.refresh();
@@ -82,7 +83,11 @@ if (process.argv[2] === 'wasi-child') {
             stdout: 'hello from input in subdir.txt' });
   runWASI({ test: 'follow_symlink',
             stdout: 'hello from input in subdir.txt' });
-  runWASI({ test: 'link' });
+  if (canCreateHardLink(sandbox)) {
+    runWASI({ test: 'link' });
+  } else {
+    console.log('Skipping link: filesystem denied hard links (EACCES)');
+  }
   runWASI({ test: 'symlink_escape' });
   runWASI({ test: 'symlink_loop' });
 }

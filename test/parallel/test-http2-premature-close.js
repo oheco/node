@@ -11,6 +11,8 @@ async function requestAndClose(server) {
   const client = new net.Socket();
 
   const address = server.address();
+  if (process.platform === 'openharmony' && address.family === 'IPv6')
+    address.host = '::1';
   if (!common.hasIPv6 && address.family === 'IPv6') {
     // Necessary to pass CI running inside containers.
     client.connect(address.port);

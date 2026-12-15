@@ -12,7 +12,8 @@ const net = require('net');
 const fs = require('fs');
 
 if (cluster.isPrimary) {
-  cluster.fork();
+  const worker = cluster.fork();
+  worker.on('exit', common.mustCall((code) => assert.strictEqual(code, 0)));
 } else {
   const tmpdir = require('../common/tmpdir');
   tmpdir.refresh();
@@ -22,7 +23,7 @@ if (cluster.isPrimary) {
     writableAll: true,
   }, common.mustCall(() => {
     const stat = fs.statSync(common.PIPE);
-    assert.strictEqual(stat.mode & 0o777, 0o777);
+    assert.strictEqual(stat.mode & 0o777, process.platform === 'openharmony' ? 0o666 : 0o777);
     server.close();
     process.disconnect();
   }));

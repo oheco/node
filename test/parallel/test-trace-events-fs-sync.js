@@ -4,6 +4,12 @@ const assert = require('assert');
 const cp = require('child_process');
 const fs = require('fs');
 const util = require('util');
+const tmpdir = require('../common/tmpdir');
+const canCreateHardLink = require('../common/can-create-hard-link');
+
+tmpdir.refresh();
+const canLink = canCreateHardLink(tmpdir.path);
+const setupLink = canLink ? 'linkSync' : 'symlinkSync';
 
 const tests = { __proto__: null };
 
@@ -60,9 +66,10 @@ tests['fs.sync.lchown'] = 'fs.writeFileSync("fs12.txt", "123", "utf8");' +
                           `fs.lchownSync("fs12.txt", ${uid}, ${gid});` +
                           'fs.unlinkSync("fs12.txt")';
 tests['fs.sync.link'] = 'fs.writeFileSync("fs13.txt", "123", "utf8");' +
-                        'fs.linkSync("fs13.txt", "fs14.txt");' +
+                        (canLink ? 'fs.linkSync("fs13.txt", "fs14.txt");' :
+                          'assert.throws(() => fs.linkSync("fs13.txt", "fs14.txt"), { code: "EACCES" });') +
                         'fs.unlinkSync("fs13.txt");' +
-                        'fs.unlinkSync("fs14.txt")';
+                        (canLink ? 'fs.unlinkSync("fs14.txt")' : '');
 tests['fs.sync.lstat'] = 'fs.writeFileSync("fs15.txt", "123", "utf8");' +
                          'fs.lstatSync("fs15.txt");' +
                          'fs.unlinkSync("fs15.txt")';
@@ -77,7 +84,7 @@ tests['fs.sync.read'] = 'fs.writeFileSync("fs17.txt", "123", "utf8");' +
                         'fs.unlinkSync("fs17.txt")';
 tests['fs.sync.readdir'] = 'fs.readdirSync("./")';
 tests['fs.sync.realpath'] = 'fs.writeFileSync("fs18.txt", "123", "utf8");' +
-                            'fs.linkSync("fs18.txt", "fs19.txt");' +
+                            `fs.${setupLink}("fs18.txt", "fs19.txt");` +
                             'fs.realpathSync.native("fs19.txt");' +
                             'fs.unlinkSync("fs18.txt");' +
                             'fs.unlinkSync("fs19.txt")';
@@ -90,7 +97,7 @@ tests['fs.sync.stat'] = 'fs.writeFileSync("fs22.txt", "123", "utf8");' +
                         'fs.statSync("fs22.txt");' +
                         'fs.unlinkSync("fs22.txt")';
 tests['fs.sync.unlink'] = 'fs.writeFileSync("fs23.txt", "123", "utf8");' +
-                          'fs.linkSync("fs23.txt", "fs24.txt");' +
+                          `fs.${setupLink}("fs23.txt", "fs24.txt");` +
                           'fs.unlinkSync("fs23.txt");' +
                           'fs.unlinkSync("fs24.txt")';
 tests['fs.sync.utimes'] = 'fs.writeFileSync("fs25.txt", "123", "utf8");' +
@@ -113,8 +120,6 @@ if (common.canCreateSymLink()) {
                               'fs.unlinkSync("fs30.txt")';
 }
 
-const tmpdir = require('../common/tmpdir');
-tmpdir.refresh();
 const traceFile = tmpdir.resolve('node_trace.1.log');
 
 for (const tr in tests) {

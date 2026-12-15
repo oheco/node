@@ -59,6 +59,22 @@ void uv__poll_io(uv_loop_t* loop, uv__io_t* w, unsigned int events) {
     pevents |= UV_WRITABLE;
   if (events & UV__POLLRDHUP)
     pevents |= UV_DISCONNECT;
+#if defined(__OHOS__)
+  /* A peer's shutdown(SHUT_WR) can produce POLLIN without POLLRDHUP.
+   * Confirm EOF without consuming data. Empty datagrams are not EOF. */
+  else if ((w->pevents & UV__POLLRDHUP) && (events & (POLLIN | POLLHUP))) {
+    int type;
+    socklen_t len;
+    char byte;
+
+    len = sizeof(type);
+    if ((events & POLLHUP) ||
+        (getsockopt(w->fd, SOL_SOCKET, SO_TYPE, &type, &len) == 0 &&
+         type == SOCK_STREAM &&
+         recv(w->fd, &byte, 1, MSG_PEEK | MSG_DONTWAIT) == 0))
+      pevents |= UV_DISCONNECT;
+  }
+#endif
 
   handle->poll_cb(handle, 0, pevents);
 }

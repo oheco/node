@@ -1543,6 +1543,12 @@ static int uv__fs_statx(int fd,
   case 0:
     break;
   case -1:
+#if defined(__OHOS__)
+    /* statx(AT_EMPTY_PATH) rejects live socket fds on HarmonyOS. Let fstat
+     * validate this fd without turning off statx for other requests. */
+    if (is_fstat && errno == EBADF)
+      return UV_ENOSYS;
+#endif
     /* EPERM happens when a seccomp filter rejects the system call.
      * Has been observed with libseccomp < 2.3.3 and docker < 18.04.
      * EOPNOTSUPP is used on DVS exported filesystems

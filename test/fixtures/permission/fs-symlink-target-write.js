@@ -1,6 +1,7 @@
 'use strict'
 
 const common = require('../../common');
+const canCreateHardLink = require('../../common/can-create-hard-link');
 
 const assert = require('assert');
 const fs = require('fs');
@@ -36,16 +37,24 @@ const writeOnlyFolder = process.env.WRITEONLYFOLDER;
     resource: path.toNamespacedPath(path.join(readOnlyFolder, 'file')),
   }));
 
-  fs.link(path.join(readWriteFolder, 'file'), path.join(writeOnlyFolder, 'link-to-read-write2'), (err) => {
-    assert.ifError(err);
-    // App will won't be able to read the link
-    fs.readFile(path.join(writeOnlyFolder, 'link-to-read-write2'), common.expectsError({
+  const canLink = canCreateHardLink(readWriteFolder);
+  const target = path.join(writeOnlyFolder, 'link-to-read-write2');
+  fs.link(path.join(readWriteFolder, 'file'), target, (err) => {
+    if (canLink) {
+      assert.ifError(err);
+    } else {
+      // The permission model allowed link(), but the filesystem rejected it.
+      assert.strictEqual(err.code, 'EACCES');
+      assert.strictEqual(err.syscall, 'link');
+      fs.writeFileSync(target, '', { flag: 'wx' });
+    }
+    // The target remains write-only in either case.
+    fs.readFile(target, common.expectsError({
       code: 'ERR_ACCESS_DENIED',
       permission: 'FileSystemRead',
     }));
 
-    // App will be able to write to the link
-    fs.writeFile(path.join(writeOnlyFolder, 'link-to-read-write2'), 'some content', common.mustSucceed());
+    fs.writeFile(target, 'some content', common.mustSucceed());
   });
 
   // App won't be able to symlink to a readOnlyFolder

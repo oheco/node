@@ -28,7 +28,9 @@ if (process.argv[2] === 'child') {
   return;
 }
 
-for (const raiseSignal of [ 'SIGABRT', 'SIGSEGV' ]) {
+// HarmonyOS intercepts SIGABRT and retains the handler despite SA_RESETHAND.
+const resetSignal = process.platform === 'openharmony' ? 'SIGUSR2' : 'SIGABRT';
+for (const raiseSignal of [ resetSignal, 'SIGSEGV' ]) {
   const signo = signals[raiseSignal];
   for (const { reset, count, stderr, code, signal } of [
     { reset: true, count: 1, stderr: [signo], code: 0, signal: null },

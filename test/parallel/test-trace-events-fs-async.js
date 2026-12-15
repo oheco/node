@@ -4,6 +4,12 @@ const assert = require('assert');
 const cp = require('child_process');
 const fs = require('fs');
 const util = require('util');
+const tmpdir = require('../common/tmpdir');
+const canCreateHardLink = require('../common/can-create-hard-link');
+
+tmpdir.refresh();
+const canLink = canCreateHardLink(tmpdir.path);
+const setupLink = canLink ? 'linkSync' : 'symlinkSync';
 
 const tests = { __proto__: null };
 
@@ -137,12 +143,18 @@ function lchown({ uid, gid }) {
   });
 }
 
-function link() {
+function link(canLink) {
   const fs = require('fs');
+  const assert = require('assert');
+  const results = [];
   fs.writeFileSync('fs13.txt', '123', 'utf8');
-  fs.link('fs13.txt', 'fs14.txt', () => {
+  fs.link('fs13.txt', 'fs14.txt', (err) => {
+    results.push(err?.code ?? null);
     fs.unlinkSync('fs13.txt');
-    fs.unlinkSync('fs14.txt');
+    if (canLink) fs.unlinkSync('fs14.txt');
+  });
+  process.on('exit', () => {
+    assert.deepStrictEqual(results, [canLink ? null : 'EACCES']);
   });
 }
 
@@ -192,10 +204,10 @@ function opendir() {
   fs.opendir('./', () => {});
 }
 
-function realpath() {
+function realpath(setupLink) {
   const fs = require('fs');
   fs.writeFileSync('fs18.txt', '123', 'utf8');
-  fs.linkSync('fs18.txt', 'fs19.txt');
+  fs[setupLink]('fs18.txt', 'fs19.txt');
   fs.realpath.native('fs19.txt', () => {
     fs.unlinkSync('fs18.txt');
     fs.unlinkSync('fs19.txt');
@@ -224,10 +236,10 @@ function stat() {
   });
 }
 
-function unlink() {
+function unlink(setupLink) {
   const fs = require('fs');
   fs.writeFileSync('fs23.txt', '123', 'utf8');
-  fs.linkSync('fs23.txt', 'fs24.txt');
+  fs[setupLink]('fs23.txt', 'fs24.txt');
   fs.unlink('fs23.txt', () => {});
   fs.unlink('fs24.txt', () => {});
 }
@@ -280,7 +292,7 @@ tests.ftruncate = wrapper(ftruncate);
 tests.futime = wrapper(futime);
 tests.lutime = wrapper(lutime);
 tests.lchown = wrapper(lchown, { uid, gid });
-tests.link = wrapper(link);
+tests.link = wrapper(link, canLink);
 tests.lstat = wrapper(lstat);
 tests.mkdir = wrapper(mkdir);
 tests.mkdtemp = wrapper(mktmp);
@@ -288,11 +300,11 @@ tests.open = wrapper(open);
 tests.read = wrapper(read);
 tests.scandir = wrapper(readdir);
 tests.opendir = wrapper(opendir);
-tests.realpath = wrapper(realpath);
+tests.realpath = wrapper(realpath, setupLink);
 tests.rename = wrapper(rename);
 tests.rmdir = wrapper(rmdir);
 tests.stat = wrapper(stat);
-tests.unlink = wrapper(unlink);
+tests.unlink = wrapper(unlink, setupLink);
 tests.utime = wrapper(utime);
 tests.write = wrapper(write);
 
@@ -302,8 +314,6 @@ if (common.canCreateSymLink()) {
   tests.symlink = wrapper(symlink);
   tests.readlink = wrapper(readlink);
 }
-const tmpdir = require('../common/tmpdir');
-tmpdir.refresh();
 const traceFile = tmpdir.resolve('node_trace.1.log');
 
 for (const tr in tests) {

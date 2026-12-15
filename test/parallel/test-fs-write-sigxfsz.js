@@ -20,7 +20,10 @@ if (process.argv[2] === 'child') {
   fs.writeFileSync(filename, '.'.repeat(1 << 16));  // Exceeds RLIMIT_FSIZE.
 } else {
   const [cmd, opts] = common.escapePOSIXShell`ulimit -f 1 && "${process.execPath}" "${__filename}" child`;
-  const result = child_process.spawnSync('/bin/sh', ['-c', cmd], opts);
+  // OpenHarmony's /bin/sh accepts ulimit -f without enforcing the limit.
+  const shell = process.platform === 'openharmony' ? '/usr/bin/zsh' : '/bin/sh';
+  const args = process.platform === 'openharmony' ? ['-f', '-c', cmd] : ['-c', cmd];
+  const result = child_process.spawnSync(shell, args, opts);
   const haystack = result.stderr.toString();
   const needle = 'Error: EFBIG: file too large, write';
   const ok = haystack.includes(needle);

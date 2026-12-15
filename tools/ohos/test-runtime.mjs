@@ -151,6 +151,35 @@ async function registry(options) {
 await test('registry.npmjs.org via SOCKS5h, verified TLS and HTTP 200', () => registry());
 
 if (target === 'v24.24.0') {
+  await test('Socket-backed stdio supports fstat, WASI and data transfer', () => {
+    const child = spawnSync(process.execPath, ['-e', `
+      const fs = require('node:fs');
+      const assert = require('node:assert/strict');
+      const fstat = require('node:util').promisify(fs.fstat);
+      (async () => {
+        for (const fd of [0, 1, 2]) {
+          assert(fs.fstatSync(fd).isSocket());
+          assert((await fstat(fd)).isSocket());
+        }
+        const closed = fs.openSync('/dev/null', 'r');
+        fs.closeSync(closed);
+        assert.throws(() => fs.fstatSync(closed), { code: 'EBADF' });
+        await assert.rejects(fstat(closed), { code: 'EBADF' });
+        const { WASI } = require('node:wasi');
+        new WASI({ version: 'preview1' });
+        process.stdin.pipe(process.stdout);
+      })();
+    `], { encoding: 'utf8', input: 'stdio round trip', timeout: 10000 });
+    assert.strictEqual(child.status, 0, child.stderr);
+    assert.strictEqual(child.stdout, 'stdio round trip');
+  });
+
+  await test('IDNA joiners require a valid preceding character', () => {
+    assert.ok(!URL.canParse('https://\u0bb9\u200d/'));
+    assert.ok(!URL.canParse('https://\u0bb9\u200c/'));
+    assert.ok(URL.canParse('https://\u0bb9\u0bcd\u200d/'));
+  });
+
   await test('24.24 bundled libraries and recent Buffer/HTTP APIs', () => {
     assert.strictEqual(process.versions.undici, '7.30.4');
     assert.strictEqual(process.versions.zstd, '1.6.0');

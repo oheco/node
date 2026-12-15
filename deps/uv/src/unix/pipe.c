@@ -472,9 +472,30 @@ int uv_pipe_chmod(uv_pipe_t* handle, int mode) {
     desired_mode |= S_IWUSR | S_IWGRP | S_IWOTH;
 
   /* fchmod on macOS and (Free|Net|Open)BSD does not support UNIX sockets. */
-  if (fchmod(fd, desired_mode))
+  if (fchmod(fd, desired_mode)) {
+#if defined(__OHOS__)
+    /* A bound socket fd is not its file system node on HarmonyOS. Pin the
+     * latter without following a replacement symlink before changing mode. */
+    if (errno == ENOENT && handle->pipe_fname != NULL) {
+      struct stat st;
+      int pathfd;
+
+      pathfd = open(handle->pipe_fname, O_PATH | O_NOFOLLOW | O_CLOEXEC);
+      if (pathfd < 0)
+        return UV__ERR(errno);
+      if (fstat(pathfd, &st) != 0)
+        r = UV__ERR(errno);
+      else if (!S_ISSOCK(st.st_mode) || st.st_uid != geteuid())
+        r = UV_EPERM;
+      else
+        r = fchmod(pathfd, desired_mode) == 0 ? 0 : UV__ERR(errno);
+      uv__close(pathfd);
+      return r;
+    }
+#endif
     if (errno != EINVAL && errno != EOPNOTSUPP)
       return UV__ERR(errno);
+  }
 
   /* Fall back to chmod. */
   name_len = sizeof(name_buffer);

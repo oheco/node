@@ -19,6 +19,13 @@
       'target_name': 'binding',
       'sources': [ 'binding.cc' ],
       'includes': ['../common.gypi'],
+      'conditions': [
+        # OpenHarmony requires DF_1_GLOBAL as well as RTLD_GLOBAL for
+        # relocations in a subsequently loaded shared object.
+        ['OS=="openharmony"', {
+          'ldflags': [ '-Wl,-z,global' ]
+        }],
+      ],
     }
   ]
 }

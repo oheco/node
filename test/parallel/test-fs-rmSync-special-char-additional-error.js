@@ -43,7 +43,7 @@ try {
   }, (err) => {
     // Verify that the error is due to permission restrictions
     let expectedCode = 'EACCES';
-    if (common.isMacOS) {
+    if (common.isMacOS || process.platform === 'openharmony') {
       expectedCode = 'ENOTEMPTY';
     } else if (common.isWindows) {
       expectedCode = 'EPERM';

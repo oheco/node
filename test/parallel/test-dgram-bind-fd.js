@@ -76,8 +76,8 @@ const BUFFER_SIZE = 4096;
         const recvBufferSize = socket.getRecvBufferSize();
         const sendBufferSize = socket.getSendBufferSize();
 
-        // note: linux will double the buffer size
-        const expectedBufferSize = common.isLinux ?
+        // Linux and HarmonyOS report twice the requested buffer size.
+        const expectedBufferSize = common.isLinux || process.platform === 'openharmony' ?
           BUFFER_SIZE * 2 : BUFFER_SIZE;
         assert.strictEqual(recvBufferSize, expectedBufferSize);
         assert.strictEqual(sendBufferSize, expectedBufferSize);

@@ -1375,6 +1375,23 @@ static int uv__getpwuid_r(uv_passwd_t *pwd, uid_t uid) {
       r = getpwuid_r(uid, &pw, buf, bufsize, &result);
     while (r == EINTR);
 
+#if defined(__OHOS__)
+    /* Application UIDs have no passwd entry in the HarmonyOS PC terminal.
+     * Only describe our own identity if the current user's mount is present.
+     * Do not substitute an untrusted USER or SHELL for account information. */
+    if (r == 0 && result == NULL && uid == geteuid() &&
+        uid == getuid() && getgid() == getegid() &&
+        access("/storage/Users/currentUser", X_OK) == 0) {
+      snprintf(buf, bufsize, "%lu", (unsigned long) uid);
+      pw.pw_name = buf;
+      pw.pw_uid = uid;
+      pw.pw_gid = getegid();
+      pw.pw_dir = "/storage/Users/currentUser";
+      pw.pw_shell = "";
+      result = &pw;
+    }
+#endif
+
     if (r != 0 || result == NULL)
       uv__free(buf);
 

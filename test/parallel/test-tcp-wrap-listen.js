@@ -86,6 +86,8 @@ server.onconnection = common.mustCall((err, client) => {
 
 const net = require('net');
 
+if (process.platform === 'openharmony' && common.hasIPv6)
+  port.host = '::1';
 const c = net.createConnection(port);
 
 c.on('connect', common.mustCall(() => { c.end('hello world'); }));
