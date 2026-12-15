@@ -110,6 +110,24 @@ extern "C" int answer() {
     run(node, '-p', 'require("./build/Debug/probe.node")', expected='42')
     print('N-API: npm rebuild and separate configure/build passed', flush=True)
 
+    # A shared dependency must remain discoverable without a build-tree path.
+    (project / 'binding.gyp').write_text(json.dumps({
+        'targets': [
+            {'target_name': 'answer', 'type': 'shared_library', 'product_prefix': '',
+             'product_extension': 'so', 'sources': ['value.cc']},
+            {'target_name': 'probe', 'sources': ['entry.c'], 'defines': ['GYP_OHOS'],
+             'dependencies': ['answer']},
+        ],
+    }))
+    run(node, gyp, 'rebuild', '--jobs=2')
+    deployed = work / 'relocated addon'
+    deployed.mkdir()
+    for file in ('answer.so', 'probe.node'):
+        shutil.copy2(project / 'build/Release' / file, deployed / file)
+    run(node, gyp, 'clean')
+    run(node, '-p', 'require(process.argv[1])', deployed / 'probe.node', expected='42')
+    print('N-API: sibling shared library loaded after removing the build tree', flush=True)
+
     # A failed signer must never publish an unsigned module.
     signer = aliases / 'binary-sign-tool'
     signer.write_text('#!/usr/bin/zsh -f\nprint -ru2 -- signer-failed-as-requested\nexit 98\n')

@@ -11,6 +11,28 @@ import sys
 import tempfile
 
 
+def prepare_examples(build, work, node, run):
+    # The upstream generator expects test/addons to contain no numbered dirs.
+    # Generate separately to allow repeat runs without deleting earlier inputs.
+    root = Path(work) / 'examples'
+    tools = root / 'tools/doc'
+    tools.mkdir(parents=True)
+    (root / 'doc').symlink_to(build / 'doc', target_is_directory=True)
+    (tools / 'node_modules').symlink_to(build / 'tools/doc/node_modules', target_is_directory=True)
+    generator = tools / 'addon-verify.mjs'
+    shutil.copyfile(build / 'tools/doc/addon-verify.mjs', generator)
+    fixtures = root / 'test/addons'
+    fixtures.mkdir(parents=True)
+    run('doc-fixtures', node, generator)
+    for example in fixtures.iterdir():
+        target = build / 'test/addons' / example.name
+        if not target.exists():
+            shutil.copytree(example, target)
+        elif target.is_symlink() or any((target / f.name).read_bytes() != f.read_bytes()
+                                        for f in example.iterdir()):
+            raise RuntimeError(f'generated example changed, use a fresh build tree: {target}')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('build', type=Path, help='configured private source tree with out/Release/node')
@@ -78,7 +100,7 @@ def main():
             headers = release / 'addons_headers'
             run('headers', sys.executable, 'tools/install.py', 'install', '--headers-only',
                 '--dest-dir', headers, '--prefix', '/')
-            run('doc-fixtures', node, 'tools/doc/addon-verify.mjs')
+            prepare_examples(build, work, node, run)
             for suite in ('addons', 'js-native-api', 'node-api', 'sqlite'):
                 run('build-' + suite, sys.executable, 'tools/build_addons.py', '--loglevel=warn',
                     '--headers-dir', headers, build / 'test' / suite)
