@@ -48,7 +48,10 @@ if (process.getuid() !== 0) {
 
   assert.throws(() => {
     process.seteuid('nobody');
-  }, /^Error: (?:EPERM, .+|User identifier does not exist: nobody)$/);
+  }, process.platform === 'openharmony' ? {
+    code: 'ERR_UNKNOWN_CREDENTIAL',
+    message: 'User identifier does not exist: nobody',
+  } : /^Error: (?:EPERM, .+|User identifier does not exist: nobody)$/);
 
   return;
 }
